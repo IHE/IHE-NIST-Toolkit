@@ -270,27 +270,22 @@ public class RegistryObjectValidator {
         recognizedValidationCodes.add("URI");
         recognizedValidationCodes.add("UUID");
 
-        // Define a local variable and seed with legacy method if validation context does not provide a different value.
-        // The legacy method was originally defined for this identifier. ITI CP-808 expanded the definition, and that
-        // expanded definition is enabled by updating simulator configuration.
-        String validationMethods = ("".equals(vc.metadataValidationDocumentIDCodes)) ? "OID" : vc.metadataValidationDocumentIDCodes;
-        if ("NONE".equals(validationMethods)) {
-            // Special case where no validation is requested
-        } else if ("CP-808".equals(validationMethods)) {
-            // Shortcut for CP-808
-            validationCodes.add("OID");
-            validationCodes.add("URI");
-            validationCodes.add("UUID");
-        } else {
-            // Validation methods are codes separated by ;
-            String tokens[] = validationMethods.split(";");
-            for (int i = 0; i < tokens.length; i++) {
-                validationCodes.add(tokens[i]);
-            }
-        }
+        // Keep this next line as a comment as a reminder that we used to allow configuration
+        // to control how to validate this value (documentEntry.uniqueID).
+        // Configuration is replaced with hard-coded support for CP-808
+//        String validationMethods = ("".equals(vc.metadataValidationDocumentIDCodes)) ? "OID" : vc.metadataValidationDocumentIDCodes;
+
+        // Previous versions had an "if" statement tied to this else so we could use a configuration
+        // variable to enable CP-808 checking. We are now hard-coding this.
+        // This applies to Provide and Register transactions and Stored Query transactions.
+        // Shortcut for CP-808
+
+        validationCodes.add("OID");
+        validationCodes.add("URI");
+        validationCodes.add("UUID");
 
         // Ensure that we recognize all validation codes
-        // If we don't, then there is a configuration error with the simulator
+        // If we don't, then there is a programming error a few lines above.
         Iterator<String> it = validationCodes.iterator();
         while (it.hasNext()) {
             String encodingMethod = it.next();
@@ -302,12 +297,16 @@ public class RegistryObjectValidator {
 
         boolean isValidEncoding = false;
         it = validationCodes.iterator();
+        String validationMethods = "";
+        String delimiter = "";
         while (it.hasNext() && !isValidEncoding) {
             // Make a local recorder. We don't want to log errors in the full recorder
             // until we are sure no validations complete successfully
             ErrorRecorder localRecorder = new TextErrorRecorder();
 
             String encodingMethod = it.next();
+            validationMethods += delimiter + encodingMethod;
+            delimiter = ";";
 
             if ("OID".equals(encodingMethod)) {
                 isValidEncoding = isValidOID(ei, localRecorder, desc, resourceForDocumentEntryUniqueId);
@@ -379,7 +378,7 @@ public class RegistryObjectValidator {
         URI uri = null;
         try {
             uri = new URI(candidate);
-        } catch (URISyntaxException e) {
+        } catch (URISyntaxException | NullPointerException e) {
             er.err(XdsErrorCode.Code.XDSRegistryMetadataError, mo.identifyingString() + ": " + ei.identifyingString() + " invalid syntax for URI per java.net.URI class: " + candidate, this, resource);
         }
         return ! er.hasErrors();
